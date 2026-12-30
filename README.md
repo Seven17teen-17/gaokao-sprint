@@ -4,13 +4,13 @@
 
 ## 在线使用
 
-已发布到 GitHub Pages：
+已发布到 GitHub Pages，给其他人使用：
 
 ```text
 https://seven17teen-17.github.io/gaokao-sprint/
 ```
 
-用浏览器打开即可。iPhone 可用 Safari 打开，再点分享 →「添加到主屏幕」。
+用浏览器打开即可。第一次会进入设置向导。iPhone 可用 Safari 打开，再点分享 →「添加到主屏幕」。
 
 数据只保存在当前这台设备的浏览器里。换设备时，在设置里导出 JSON，再到另一台设备导入。
 

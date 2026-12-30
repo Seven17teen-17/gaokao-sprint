@@ -13,6 +13,7 @@ dist-ssr
 *.local
 *备份*.json
 *个人*.json
+public/me/
 
 # Editor directories and files
 .vscode/*

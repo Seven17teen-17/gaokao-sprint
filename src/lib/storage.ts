@@ -1,8 +1,7 @@
 import { createDefaultState } from '../data/seed'
 import { ALL_SUBJECTS, type AppState, type ScoreMap, type Subject } from '../types'
+import { storageKey } from './site'
 import { defaultMaxScores, sortSubjects, sumScores, trackLabel } from './subjects'
-
-const KEY = 'gaokao-sprint-v1'
 
 function inferSubjects(raw: AppState): Subject[] {
   if (raw.profile.subjects?.length) return sortSubjects(raw.profile.subjects)
@@ -58,7 +57,7 @@ export function migrateState(raw: AppState): AppState {
 
 export function loadState(): AppState {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(storageKey())
     if (!raw) return createDefaultState()
     const parsed = JSON.parse(raw) as AppState
     if (!parsed || parsed.version !== 1 || !parsed.profile) {
@@ -71,7 +70,7 @@ export function loadState(): AppState {
 }
 
 export function saveState(state: AppState): void {
-  localStorage.setItem(KEY, JSON.stringify(state))
+  localStorage.setItem(storageKey(), JSON.stringify(state))
 }
 
 export function exportState(state: AppState): void {
