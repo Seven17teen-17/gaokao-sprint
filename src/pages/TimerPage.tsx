@@ -25,6 +25,20 @@ export function TimerPage() {
   }, [])
 
   useEffect(() => {
+    if (!timer || timer.running || timer.pausedRemainingMs != null) return
+    setState((prev) => {
+      if (!prev.timer || prev.timer.running || prev.timer.pausedRemainingMs != null) return prev
+      return {
+        ...prev,
+        timer: {
+          ...prev.timer,
+          pausedRemainingMs: Math.max(0, prev.timer.endsAt - Date.now()),
+        },
+      }
+    })
+  }, [timer, setState])
+
+  useEffect(() => {
     if (!timer?.running) return
     if (now < timer.endsAt) return
     const current = segments.find((segment) => segment.id === timer.segmentId)
@@ -33,18 +47,41 @@ export function TimerPage() {
     notify('这一段结束了', upcoming ? `下一段：${upcoming.title}（${upcoming.start}）` : '今天的安排已经走完。')
     setState((prev) => ({
       ...prev,
-      timer: prev.timer ? { ...prev.timer, running: false } : null,
+      timer: prev.timer ? { ...prev.timer, running: false, pausedRemainingMs: 0 } : null,
     }))
   }, [now, timer, segments, setState])
 
-  const remain = timer ? timer.endsAt - now : 0
+  const remain = timer
+    ? timer.running
+      ? timer.endsAt - now
+      : (timer.pausedRemainingMs ?? Math.max(0, timer.endsAt - now))
+    : 0
+  const paused = Boolean(timer && !timer.running && (timer.pausedRemainingMs ?? 0) > 0)
   const activeSegment = segments.find((segment) => segment.id === timer?.segmentId) ?? live
   const upcoming = nextSegment(segments, activeSegment)
 
   async function startCurrent() {
+    if (paused && timer) {
+      const remaining = timer.pausedRemainingMs ?? 0
+      setState((prev) => ({
+        ...prev,
+        timer: prev.timer
+          ? {
+              ...prev.timer,
+              startedAt: Date.now(),
+              endsAt: Date.now() + remaining,
+              running: true,
+              pausedRemainingMs: undefined,
+            }
+          : null,
+      }))
+      void ensureNotifyPermission()
+      return
+    }
+
     const target = live ?? segments.find((segment) => hmToMin(segment.start) >= nowMinutes()) ?? segments[0]
     if (!target) return
-    await ensureNotifyPermission()
+    void ensureNotifyPermission()
     const endToday = new Date()
     const [hour, minute] = target.end.split(':').map(Number)
     endToday.setHours(hour, minute, 0, 0)
@@ -61,6 +98,20 @@ export function TimerPage() {
     }))
   }
 
+  function pauseTimer() {
+    setState((prev) => {
+      if (!prev.timer?.running) return prev
+      return {
+        ...prev,
+        timer: {
+          ...prev.timer,
+          running: false,
+          pausedRemainingMs: Math.max(0, prev.timer.endsAt - Date.now()),
+        },
+      }
+    })
+  }
+
   return (
     <div className="stack">
       <section className="hero-card">
@@ -75,19 +126,12 @@ export function TimerPage() {
         <p className="muted">{activeSegment ? `${activeSegment.start}–${activeSegment.end}` : '今天暂无安排'}</p>
         <h2>{activeSegment?.title ?? '没有可计时的段落'}</h2>
         <p>{activeSegment?.detail}</p>
-        <div className="timer-clock">{timer?.running ? formatRemain(remain) : formatRemain(Math.max(0, remain))}</div>
+        <div className="timer-clock">{formatRemain(Math.max(0, remain))}</div>
         <div className="toolbar">
           <button className="primary" onClick={() => void startCurrent()}>
-            开始当前这一段
+            {paused ? '继续' : '开始当前这一段'}
           </button>
-          <button
-            onClick={() =>
-              setState((prev) => ({
-                ...prev,
-                timer: prev.timer ? { ...prev.timer, running: false } : null,
-              }))
-            }
-          >
+          <button onClick={pauseTimer} disabled={!timer?.running}>
             暂停
           </button>
           <button onClick={() => setState((prev) => ({ ...prev, timer: null }))}>清除</button>

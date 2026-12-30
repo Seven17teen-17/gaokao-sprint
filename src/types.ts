@@ -148,6 +148,7 @@ export interface TimerState {
   startedAt: number
   endsAt: number
   running: boolean
+  pausedRemainingMs?: number
 }
 
 export interface AppState {

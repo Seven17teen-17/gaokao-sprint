@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useStore } from '../context/Store'
 import type { PageId } from '../types'
+import { MobileTabBar } from './MobileTabBar'
 
 const NAV: Array<{ id: PageId; label: string; short: string }> = [
   { id: 'today', label: '今天', short: '今天' },
@@ -14,8 +15,6 @@ const NAV: Array<{ id: PageId; label: string; short: string }> = [
   { id: 'settings', label: '设置', short: '设置' },
 ]
 
-const MOBILE_MAIN: PageId[] = ['today', 'timer', 'calendar', 'mistakes']
-
 export function Layout({
   page,
   onNavigate,
@@ -26,7 +25,6 @@ export function Layout({
   children: ReactNode
 }) {
   const { state } = useStore()
-  const moreActive = !MOBILE_MAIN.includes(page)
 
   return (
     <div className="app-shell">
@@ -56,35 +54,7 @@ export function Layout({
         </header>
         <main className="page">{children}</main>
       </div>
-      <nav className="bottom-nav">
-        {NAV.filter((item) => MOBILE_MAIN.includes(item.id)).map((item) => (
-          <button
-            key={item.id}
-            className={page === item.id ? 'active' : ''}
-            onClick={() => onNavigate(item.id)}
-          >
-            {item.short}
-          </button>
-        ))}
-        <details className={moreActive ? 'more active' : 'more'}>
-          <summary>更多</summary>
-          <div className="more-menu">
-            {NAV.filter((item) => !MOBILE_MAIN.includes(item.id)).map((item) => (
-              <button
-                key={item.id}
-                className={page === item.id ? 'active' : ''}
-                onClick={(event) => {
-                  onNavigate(item.id)
-                  const details = event.currentTarget.closest('details')
-                  details?.removeAttribute('open')
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </details>
-      </nav>
+      <MobileTabBar page={page} onNavigate={onNavigate} />
     </div>
   )
 }
