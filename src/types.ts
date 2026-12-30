@@ -1,13 +1,31 @@
-export type Subject = '语文' | '数学' | '英语' | '物理' | '化学' | '地理'
+export type Subject =
+  | '语文'
+  | '数学'
+  | '英语'
+  | '物理'
+  | '历史'
+  | '化学'
+  | '生物'
+  | '政治'
+  | '地理'
 
-export const SUBJECTS: Subject[] = ['语文', '数学', '英语', '物理', '化学', '地理']
-
-export const CORE_SUBJECTS: Array<'数学' | '物理' | '化学' | '地理'> = [
+export const ALL_SUBJECTS: Subject[] = [
+  '语文',
   '数学',
+  '英语',
   '物理',
+  '历史',
   '化学',
+  '生物',
+  '政治',
   '地理',
 ]
+
+export const REQUIRED_SUBJECTS: Subject[] = ['语文', '数学', '英语']
+export const FIRST_CHOICE: Subject[] = ['物理', '历史']
+export const SECOND_CHOICE: Subject[] = ['化学', '生物', '政治', '地理']
+
+export type ScoreMap = Partial<Record<Subject, number>>
 
 export type SegmentKind =
   | 'study'
@@ -21,28 +39,22 @@ export type SegmentKind =
 
 export type Phase = 'recall' | 'concept' | 'practice' | 'correct' | 'review' | 'other'
 
-export interface ScoreSet {
-  语文: number
-  数学: number
-  英语: number
-  物理: number
-  化学: number
-  地理: number
-}
-
 export interface Profile {
+  setupComplete: boolean
   studentLabel: string
-  province: string
   track: string
+  subjects: Subject[]
+  maxScores: ScoreMap
+  dailyStart: string
   mockExamStart: string
   mockExamEnd: string
   gaokaoStart: string
   gaokaoEnd: string
   planStart: string
   planEnd: string
-  current: ScoreSet
-  floor: ScoreSet
-  sprint: ScoreSet
+  current: ScoreMap
+  floor: ScoreMap
+  sprint: ScoreMap
   currentTotal: number
   floorTotal: number
   sprintTotal: number
@@ -55,10 +67,10 @@ export interface Stage {
   end: string
   targetScore: number
   dailyMinutes: number
-  subjectMinutes: Record<Subject, number>
+  subjectMinutes: ScoreMap
   intraBreakMinutes: number
   reviewMinutes: number
-  focus: Record<Subject, string>
+  focus: Partial<Record<Subject, string>>
   note: string
 }
 
@@ -97,8 +109,8 @@ export interface WeekPlan {
   start: string
   end: string
   label: string
-  topics: Record<'数学' | '物理' | '化学' | '地理', string>
-  checks: Record<'数学' | '物理' | '化学' | '地理', boolean>
+  topics: Partial<Record<Subject, string>>
+  checks: Partial<Record<Subject, boolean>>
 }
 
 export interface ReviewLog {
@@ -127,7 +139,7 @@ export interface ExamRecord {
   date: string
   name: string
   kind: '模拟考' | '周测'
-  scores: ScoreSet
+  scores: ScoreMap
 }
 
 export interface TimerState {
@@ -168,3 +180,16 @@ export type PageId =
   | 'mistakes'
   | 'scores'
   | 'settings'
+
+export interface SetupInput {
+  subjects: Subject[]
+  maxScores: ScoreMap
+  current: ScoreMap
+  floor: ScoreMap
+  sprint: ScoreMap
+  mockExamStart: string
+  mockExamEnd: string
+  gaokaoStart: string
+  gaokaoEnd: string
+  dailyStart: string
+}

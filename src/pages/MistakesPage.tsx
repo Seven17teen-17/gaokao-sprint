@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../context/Store'
 import { compressImage } from '../lib/image'
 import { todayISO, uid } from '../lib/time'
-import { SUBJECTS, type Mistake, type Subject } from '../types'
+import { type Mistake, type Subject } from '../types'
 
-const blank = (): Omit<Mistake, 'id' | 'createdAt' | 'mastered'> => ({
-  subject: '数学',
+const blank = (subject: Subject): Omit<Mistake, 'id' | 'createdAt' | 'mastered'> => ({
+  subject,
   topic: '',
   question: '',
   reason: '',
@@ -14,9 +14,10 @@ const blank = (): Omit<Mistake, 'id' | 'createdAt' | 'mastered'> => ({
 
 export function MistakesPage() {
   const { state, setState } = useStore()
+  const defaultSubject = state.profile.subjects.includes('数学') ? '数学' : state.profile.subjects[0]
   const [filter, setFilter] = useState<Subject | '全部'>('全部')
   const [showMastered, setShowMastered] = useState(true)
-  const [form, setForm] = useState(blank())
+  const [form, setForm] = useState(blank(defaultSubject))
   const [image, setImage] = useState<string | undefined>()
   const [error, setError] = useState('')
 
@@ -51,7 +52,7 @@ export function MistakesPage() {
       createdAt: todayISO(),
     }
     setState((prev) => ({ ...prev, mistakes: [item, ...prev.mistakes] }))
-    setForm(blank())
+    setForm(blank(defaultSubject))
     setImage(undefined)
     setError('')
   }
@@ -73,7 +74,7 @@ export function MistakesPage() {
             value={form.subject}
             onChange={(event) => setForm({ ...form, subject: event.target.value as Subject })}
           >
-            {SUBJECTS.map((subject) => (
+            {state.profile.subjects.map((subject) => (
               <option key={subject}>{subject}</option>
             ))}
           </select>
@@ -108,7 +109,7 @@ export function MistakesPage() {
       <div className="toolbar">
         <select value={filter} onChange={(event) => setFilter(event.target.value as Subject | '全部')}>
           <option>全部</option>
-          {SUBJECTS.map((subject) => (
+          {state.profile.subjects.map((subject) => (
             <option key={subject}>{subject}</option>
           ))}
         </select>

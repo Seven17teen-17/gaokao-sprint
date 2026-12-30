@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
+import { useStore } from '../context/Store'
 import type { PageId } from '../types'
 
 const NAV: Array<{ id: PageId; label: string; short: string }> = [
   { id: 'today', label: '今天', short: '今天' },
   { id: 'timer', label: '计时器', short: '计时' },
-  { id: 'calendar', label: '二模日历', short: '日历' },
+  { id: 'calendar', label: '冲刺日历', short: '日历' },
   { id: 'stages', label: '阶段总览', short: '阶段' },
   { id: 'weekly', label: '每周进度', short: '每周' },
   { id: 'review', label: '每晚复盘', short: '复盘' },
@@ -24,6 +25,7 @@ export function Layout({
   onNavigate: (page: PageId) => void
   children: ReactNode
 }) {
+  const { state } = useStore()
   const moreActive = !MOBILE_MAIN.includes(page)
 
   return (
@@ -31,7 +33,7 @@ export function Layout({
       <aside className="sidebar">
         <div className="brand">
           <strong>高考冲刺</strong>
-          <span>河南 · 物理化学地理</span>
+          <span>{state.profile.track || '自定义冲刺计划'}</span>
         </div>
         <nav>
           {NAV.map((item) => (
@@ -49,7 +51,7 @@ export function Layout({
         <header className="topbar">
           <div>
             <strong>高考冲刺学习计划</strong>
-            <span>数据只保存在这台设备的浏览器里</span>
+            <span>数据只保存在你自己的设备上</span>
           </div>
         </header>
         <main className="page">{children}</main>

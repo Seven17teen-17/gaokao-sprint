@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../context/Store'
 import { addDays, todayISO } from '../lib/time'
-import { SUBJECTS, type ReviewLog, type Subject } from '../types'
+import { type ReviewLog, type Subject } from '../types'
 
 const emptyForm = (date: string): ReviewLog => ({
   date,
@@ -92,7 +92,7 @@ export function ReviewPage() {
             onChange={(event) => setForm({ ...form, stuckSubject: event.target.value as Subject | '' })}
           >
             <option value="">未选</option>
-            {SUBJECTS.map((subject) => (
+            {state.profile.subjects.map((subject) => (
               <option key={subject} value={subject}>
                 {subject}
               </option>

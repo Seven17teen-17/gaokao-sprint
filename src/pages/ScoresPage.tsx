@@ -1,24 +1,17 @@
 import { useMemo, useState } from 'react'
 import { TrendChart } from '../components/Charts'
 import { useStore } from '../context/Store'
-import { formatCNShort, sumScores, todayISO, uid } from '../lib/time'
-import { SUBJECTS, type ExamRecord, type ScoreSet, type Subject } from '../types'
-
-const emptyScores = (): ScoreSet => ({
-  语文: 0,
-  数学: 0,
-  英语: 0,
-  物理: 0,
-  化学: 0,
-  地理: 0,
-})
+import { emptyScores, scoreOf, sumScores } from '../lib/subjects'
+import { formatCNShort, todayISO, uid } from '../lib/time'
+import type { ExamRecord, ScoreMap, Subject } from '../types'
 
 export function ScoresPage() {
   const { state, setState } = useStore()
+  const subjects = state.profile.subjects
   const [name, setName] = useState('周测')
   const [kind, setKind] = useState<ExamRecord['kind']>('周测')
   const [date, setDate] = useState(todayISO())
-  const [scores, setScores] = useState<ScoreSet>(emptyScores())
+  const [scores, setScores] = useState<ScoreMap>(() => emptyScores(subjects))
   const [subject, setSubject] = useState<Subject | '总分'>('总分')
 
   const records = useMemo(
@@ -28,12 +21,15 @@ export function ScoresPage() {
 
   const points = records.map((record) => ({
     label: formatCNShort(record.date),
-    value: subject === '总分' ? sumScores(record.scores) : record.scores[subject],
+    value: subject === '总分' ? sumScores(record.scores, subjects) : scoreOf(record.scores, subject),
   }))
 
-  const floor = subject === '总分' ? state.profile.floorTotal : state.profile.floor[subject]
-  const sprint = subject === '总分' ? state.profile.sprintTotal : state.profile.sprint[subject]
-  const maxY = subject === '总分' ? 750 : 150
+  const floor = subject === '总分' ? state.profile.floorTotal : scoreOf(state.profile.floor, subject)
+  const sprint = subject === '总分' ? state.profile.sprintTotal : scoreOf(state.profile.sprint, subject)
+  const maxY =
+    subject === '总分'
+      ? Math.max(1, sumScores(state.profile.maxScores, subjects))
+      : Math.max(1, scoreOf(state.profile.maxScores, subject) || 150)
 
   function save() {
     const record: ExamRecord = {
@@ -44,7 +40,7 @@ export function ScoresPage() {
       scores,
     }
     setState((prev) => ({ ...prev, exams: [...prev.exams, record] }))
-    setScores(emptyScores())
+    setScores(emptyScores(subjects))
   }
 
   return (
@@ -53,7 +49,7 @@ export function ScoresPage() {
         <div>
           <p className="eyebrow">模拟考和周测</p>
           <h1>成绩记录</h1>
-          <p className="muted">录入各科分数后，可对照保底线和冲刺线看走势。化学、地理请填赋分。</p>
+          <p className="muted">录入各科分数后，可对照保底线和冲刺线看走势。</p>
         </div>
       </section>
 
@@ -73,17 +69,17 @@ export function ScoresPage() {
           日期
           <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
         </label>
-        {SUBJECTS.map((item) => (
+        {subjects.map((item) => (
           <label key={item}>
             {item}
             <input
               type="number"
-              value={scores[item]}
+              value={scores[item] ?? 0}
               onChange={(event) => setScores({ ...scores, [item]: Number(event.target.value) })}
             />
           </label>
         ))}
-        <p className="muted">总分预览：{sumScores(scores)}</p>
+        <p className="muted">总分预览：{sumScores(scores, subjects)}</p>
         <button className="primary" onClick={save}>
           保存成绩
         </button>
@@ -94,7 +90,7 @@ export function ScoresPage() {
           <h2>走势</h2>
           <select value={subject} onChange={(event) => setSubject(event.target.value as Subject | '总分')}>
             <option>总分</option>
-            {SUBJECTS.map((item) => (
+            {subjects.map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
@@ -117,7 +113,7 @@ export function ScoresPage() {
               <tr>
                 <th>日期</th>
                 <th>名称</th>
-                {SUBJECTS.map((item) => (
+                {subjects.map((item) => (
                   <th key={item}>{item}</th>
                 ))}
                 <th>总分</th>
@@ -132,10 +128,10 @@ export function ScoresPage() {
                     {record.name}
                     <small> {record.kind}</small>
                   </td>
-                  {SUBJECTS.map((item) => (
-                    <td key={item}>{record.scores[item]}</td>
+                  {subjects.map((item) => (
+                    <td key={item}>{scoreOf(record.scores, item)}</td>
                   ))}
-                  <td>{sumScores(record.scores)}</td>
+                  <td>{sumScores(record.scores, subjects)}</td>
                   <td>
                     <button
                       onClick={() =>

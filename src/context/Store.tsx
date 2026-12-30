@@ -8,12 +8,14 @@ import {
 } from 'react'
 import { createDefaultState } from '../data/seed'
 import { loadState, saveState } from '../lib/storage'
-import type { AppState } from '../types'
+import type { AppState, SetupInput } from '../types'
+import { createPlanState } from '../lib/plan'
 
 interface StoreValue {
   state: AppState
   setState: (updater: (prev: AppState) => AppState) => void
   resetAll: () => void
+  completeSetup: (input: SetupInput) => void
 }
 
 const StoreContext = createContext<StoreValue | null>(null)
@@ -30,6 +32,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       state,
       setState: (updater) => setRaw((prev) => updater(prev)),
       resetAll: () => setRaw(createDefaultState()),
+      completeSetup: (input) => setRaw(createPlanState(input)),
     }),
     [state],
   )

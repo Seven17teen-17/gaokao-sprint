@@ -17,10 +17,10 @@ export function TodayPage({ onOpenTimer }: { onOpenTimer: () => void }) {
   const stage = findStage(state.stages, today)
   const rate = completionRate(today, segments, state.completions)
   const current = currentSegment(segments, nowMinutes())
-  const afterMock = today > state.profile.mockExamEnd
-  const targetDate = afterMock ? state.profile.gaokaoStart : state.profile.mockExamStart
-  const daysLeft = diffDays(today, targetDate)
-  const countdownLabel = afterMock ? '距离高考' : '距离二模'
+  const mockPending = Boolean(state.profile.mockExamStart) && today <= state.profile.mockExamEnd
+  const targetDate = mockPending ? state.profile.mockExamStart : state.profile.gaokaoStart
+  const daysLeft = targetDate ? diffDays(today, targetDate) : 0
+  const countdownLabel = mockPending ? '距离模拟考' : '距离高考'
 
   function toggle(segment: Segment) {
     if (!segment.countable) return
@@ -156,6 +156,7 @@ export function TodayPage({ onOpenTimer }: { onOpenTimer: () => void }) {
           )
         })}
       </ol>
+      <p className="privacy-note">数据只保存在你自己的设备上</p>
     </div>
   )
 }

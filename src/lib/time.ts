@@ -93,13 +93,4 @@ export function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function sumScores(scores: {
-  语文: number
-  数学: number
-  英语: number
-  物理: number
-  化学: number
-  地理: number
-}): number {
-  return scores.语文 + scores.数学 + scores.英语 + scores.物理 + scores.化学 + scores.地理
-}
+export { sumScores } from './subjects'

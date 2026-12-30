@@ -1,29 +1,36 @@
 import { useState } from 'react'
 import { useStore } from '../context/Store'
+import { buildSkeletons, buildSpecialDays, buildStages, buildWeeks } from '../lib/plan'
 import { exportState, parseImportedState } from '../lib/storage'
-import { SUBJECTS, type DaySkeleton, type ScoreSet, type Stage, type Subject } from '../types'
+import { scoreOf, sumScores, trackLabel, weeklySubjects } from '../lib/subjects'
+import { addDays } from '../lib/time'
+import type { DaySkeleton, ScoreMap, SetupInput, Stage, Subject } from '../types'
 
 export function SettingsPage() {
   const { state, setState, resetAll } = useStore()
   const [message, setMessage] = useState('')
   const [stageId, setStageId] = useState(state.stages[0]?.id ?? '')
   const stage = state.stages.find((item) => item.id === stageId) ?? state.stages[0]
+  const subjects = state.profile.subjects
+  const weekSubjects = weeklySubjects(subjects)
 
   function patchProfile<K extends keyof typeof state.profile>(key: K, value: (typeof state.profile)[K]) {
     setState((prev) => ({ ...prev, profile: { ...prev.profile, [key]: value } }))
   }
 
-  function patchScore(group: 'current' | 'floor' | 'sprint', subject: Subject, value: number) {
+  function patchScore(group: 'current' | 'floor' | 'sprint' | 'maxScores', subject: Subject, value: number) {
     setState((prev) => {
-      const nextGroup: ScoreSet = { ...prev.profile[group], [subject]: value }
+      const nextGroup: ScoreMap = { ...prev.profile[group], [subject]: value }
+      if (group === 'maxScores') {
+        return { ...prev, profile: { ...prev.profile, maxScores: nextGroup } }
+      }
       const totalKey = group === 'current' ? 'currentTotal' : group === 'floor' ? 'floorTotal' : 'sprintTotal'
       return {
         ...prev,
         profile: {
           ...prev.profile,
           [group]: nextGroup,
-          [totalKey]:
-            nextGroup.语文 + nextGroup.数学 + nextGroup.英语 + nextGroup.物理 + nextGroup.化学 + nextGroup.地理,
+          [totalKey]: sumScores(nextGroup, prev.profile.subjects),
         },
       }
     })
@@ -47,6 +54,46 @@ export function SettingsPage() {
     }))
   }
 
+  function currentInput(): SetupInput {
+    return {
+      subjects: state.profile.subjects,
+      maxScores: state.profile.maxScores,
+      current: state.profile.current,
+      floor: state.profile.floor,
+      sprint: state.profile.sprint,
+      mockExamStart: state.profile.mockExamStart,
+      mockExamEnd: state.profile.mockExamEnd,
+      gaokaoStart: state.profile.gaokaoStart,
+      gaokaoEnd: state.profile.gaokaoEnd,
+      dailyStart: state.profile.dailyStart,
+    }
+  }
+
+  function regeneratePlan() {
+    const input = currentInput()
+    const planStart = state.profile.planStart
+    const planEnd = addDays(input.gaokaoStart, -1)
+    const stages = buildStages(input, planStart, planEnd < planStart ? planStart : planEnd)
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        track: trackLabel(prev.profile.subjects),
+        planEnd: planEnd < planStart ? planStart : planEnd,
+        currentTotal: sumScores(prev.profile.current, prev.profile.subjects),
+        floorTotal: sumScores(prev.profile.floor, prev.profile.subjects),
+        sprintTotal: sumScores(prev.profile.sprint, prev.profile.subjects),
+      },
+      stages,
+      weeks: buildWeeks(prev.profile.subjects, planStart, planEnd < planStart ? planStart : planEnd, stages),
+      specialDays: buildSpecialDays(input),
+      skeletons: buildSkeletons(input.dailyStart),
+      dayOverrides: {},
+    }))
+    setStageId(stages[0]?.id ?? '')
+    setMessage('已按当前设置重新生成时间表和阶段计划。打卡、错题和成绩仍保留。')
+  }
+
   async function onImport(file: File | undefined) {
     if (!file) return
     try {
@@ -65,7 +112,7 @@ export function SettingsPage() {
         <div>
           <p className="eyebrow">计划都可以改</p>
           <h1>设置</h1>
-          <p className="muted">目标分、阶段、作息骨架和每周进度都能在这里编辑，也可以导出备份。</p>
+          <p className="muted">目标分、日期、阶段、作息和每周进度都能在这里编辑，也可以导出备份。</p>
         </div>
       </section>
 
@@ -82,16 +129,58 @@ export function SettingsPage() {
           选科
           <input value={state.profile.track} onChange={(event) => patchProfile('track', event.target.value)} />
         </label>
-        {(['current', 'floor', 'sprint'] as const).map((group) => (
+        <label>
+          每天开始学习
+          <input
+            type="time"
+            value={state.profile.dailyStart}
+            onChange={(event) => patchProfile('dailyStart', event.target.value)}
+          />
+        </label>
+        <label>
+          模拟考开始
+          <input
+            type="date"
+            value={state.profile.mockExamStart}
+            onChange={(event) => patchProfile('mockExamStart', event.target.value)}
+          />
+        </label>
+        <label>
+          模拟考结束
+          <input
+            type="date"
+            value={state.profile.mockExamEnd}
+            onChange={(event) => patchProfile('mockExamEnd', event.target.value)}
+          />
+        </label>
+        <label>
+          高考开始
+          <input
+            type="date"
+            value={state.profile.gaokaoStart}
+            onChange={(event) => patchProfile('gaokaoStart', event.target.value)}
+          />
+        </label>
+        <label>
+          高考结束
+          <input
+            type="date"
+            value={state.profile.gaokaoEnd}
+            onChange={(event) => patchProfile('gaokaoEnd', event.target.value)}
+          />
+        </label>
+        {(['maxScores', 'current', 'floor', 'sprint'] as const).map((group) => (
           <div key={group} className="full score-edit">
-            <strong>{group === 'current' ? '现在分数' : group === 'floor' ? '保底目标' : '冲刺目标'}</strong>
+            <strong>
+              {group === 'maxScores' ? '各科满分' : group === 'current' ? '现在分数' : group === 'floor' ? '保底目标' : '冲刺目标'}
+            </strong>
             <div className="minute-grid">
-              {SUBJECTS.map((subject) => (
+              {subjects.map((subject) => (
                 <label key={subject}>
                   {subject}
                   <input
                     type="number"
-                    value={state.profile[group][subject]}
+                    value={scoreOf(state.profile[group], subject)}
                     onChange={(event) => patchScore(group, subject, Number(event.target.value))}
                   />
                 </label>
@@ -99,6 +188,9 @@ export function SettingsPage() {
             </div>
           </div>
         ))}
+        <button className="primary" onClick={regeneratePlan}>
+          按当前设置重新生成计划
+        </button>
       </section>
 
       <section className="panel form-grid">
@@ -155,12 +247,12 @@ export function SettingsPage() {
                 onChange={(event) => patchStage({ reviewMinutes: Number(event.target.value) })}
               />
             </label>
-            {SUBJECTS.map((subject) => (
+            {subjects.map((subject) => (
               <label key={subject}>
                 {subject}分钟
                 <input
                   type="number"
-                  value={stage.subjectMinutes[subject]}
+                  value={stage.subjectMinutes[subject] ?? 0}
                   onChange={(event) =>
                     patchStage({
                       subjectMinutes: { ...stage.subjectMinutes, [subject]: Number(event.target.value) },
@@ -169,11 +261,11 @@ export function SettingsPage() {
                 />
               </label>
             ))}
-            {SUBJECTS.map((subject) => (
+            {subjects.map((subject) => (
               <label key={`${subject}-focus`} className="full">
                 {subject}重点
                 <input
-                  value={stage.focus[subject]}
+                  value={stage.focus[subject] ?? ''}
                   onChange={(event) => patchStage({ focus: { ...stage.focus, [subject]: event.target.value } })}
                 />
               </label>
@@ -254,11 +346,11 @@ export function SettingsPage() {
               <strong>
                 {week.label} {week.start} 至 {week.end}
               </strong>
-              {(['数学', '物理', '化学', '地理'] as const).map((subject) => (
+              {weekSubjects.map((subject) => (
                 <label key={subject}>
                   {subject}
                   <input
-                    value={week.topics[subject]}
+                    value={week.topics[subject] ?? ''}
                     onChange={(event) =>
                       setState((prev) => ({
                         ...prev,
@@ -288,13 +380,13 @@ export function SettingsPage() {
         </label>
         <button
           onClick={() => {
-            if (window.confirm('确定恢复初始计划吗？打卡、错题和成绩都会清空。')) {
+            if (window.confirm('确定清空本机数据并重新设置吗？打卡、错题和成绩都会清空。')) {
               resetAll()
-              setMessage('已恢复初始数据。')
+              setMessage('已清空，请重新完成设置。')
             }
           }}
         >
-          恢复初始数据
+          清空并重新设置
         </button>
         {message && <p className="muted">{message}</p>}
       </section>

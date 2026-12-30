@@ -1,5 +1,5 @@
-import type { ScoreSet } from '../types'
-import { SUBJECTS } from '../types'
+import type { ScoreMap, Subject } from '../types'
+import { scoreOf } from '../lib/subjects'
 
 const COLORS = {
   current: '#8aa0b8',
@@ -10,26 +10,31 @@ const COLORS = {
 }
 
 export function ScoreCompareChart({
+  subjects,
   current,
   floor,
   sprint,
+  maxScores,
 }: {
-  current: ScoreSet
-  floor: ScoreSet
-  sprint: ScoreSet
+  subjects: Subject[]
+  current: ScoreMap
+  floor: ScoreMap
+  sprint: ScoreMap
+  maxScores: ScoreMap
 }) {
   const width = 640
   const height = 280
   const pad = { top: 24, right: 16, bottom: 42, left: 36 }
   const innerW = width - pad.left - pad.right
   const innerH = height - pad.top - pad.bottom
-  const max = 160
-  const groupW = innerW / SUBJECTS.length
+  const max = Math.max(100, ...subjects.map((subject) => scoreOf(maxScores, subject) || 150))
+  const groupW = innerW / Math.max(subjects.length, 1)
   const barW = 12
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => Math.round(max * ratio))
 
   return (
     <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="各科分数对比">
-      {[0, 40, 80, 120, 150].map((tick) => {
+      {ticks.map((tick) => {
         const y = pad.top + innerH - (tick / max) * innerH
         return (
           <g key={tick}>
@@ -40,12 +45,12 @@ export function ScoreCompareChart({
           </g>
         )
       })}
-      {SUBJECTS.map((subject, index) => {
+      {subjects.map((subject, index) => {
         const x = pad.left + index * groupW + groupW / 2
         const values = [
-          { key: 'current', value: current[subject], color: COLORS.current },
-          { key: 'floor', value: floor[subject], color: COLORS.floor },
-          { key: 'sprint', value: sprint[subject], color: COLORS.sprint },
+          { key: 'current', value: scoreOf(current, subject), color: COLORS.current },
+          { key: 'floor', value: scoreOf(floor, subject), color: COLORS.floor },
+          { key: 'sprint', value: scoreOf(sprint, subject), color: COLORS.sprint },
         ]
         return (
           <g key={subject}>

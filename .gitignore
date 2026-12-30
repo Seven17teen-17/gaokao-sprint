@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+*备份*.json
+*个人*.json
 
 # Editor directories and files
 .vscode/*

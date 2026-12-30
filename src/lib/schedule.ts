@@ -7,10 +7,18 @@ import type {
   Subject,
   WeekPlan,
 } from '../types'
-import { SUBJECTS } from '../types'
 import { addMinutes, hmToMin, inRange, isSunday, minToHm } from './time'
+import { weeklySubjects } from './subjects'
 
-const SUBJECT_ORDER: Subject[] = ['数学', '物理', '化学', '地理', '英语', '语文']
+function subjectOrder(subjects: Subject[]): Subject[] {
+  const preferred: Subject[] = [
+    '数学',
+    ...subjects.filter((subject) => subject !== '数学' && subject !== '英语' && subject !== '语文'),
+    '英语',
+    '语文',
+  ]
+  return preferred.filter((subject) => subjects.includes(subject))
+}
 
 export function findStage(stages: Stage[], date: string): Stage | undefined {
   return stages.find((stage) => inRange(date, stage.start, stage.end))
@@ -38,10 +46,7 @@ function phaseLabel(phase: Phase): string {
 }
 
 function topicOf(week: WeekPlan | undefined, subject: Subject, stage: Stage): string {
-  if (subject === '数学' || subject === '物理' || subject === '化学' || subject === '地理') {
-    return week?.topics[subject] ?? stage.focus[subject]
-  }
-  return stage.focus[subject]
+  return week?.topics[subject] ?? stage.focus[subject] ?? subject
 }
 
 function taskDetail(subject: Subject, phase: Phase, topic: string, stageId: string): string {
@@ -89,6 +94,24 @@ function taskDetail(subject: Subject, phase: Phase, topic: string, stageId: stri
     if (phase === 'practice') return '语文：限时完成文言或现代文一篇，并写提纲'
     if (phase === 'correct') return '语文：订正并整理 3 个实词、句式或答题术语'
   }
+  if (subject === '历史') {
+    if (phase === 'recall') return `历史：合上书复述「${topic}」的时间线和因果`
+    if (phase === 'concept') return `历史：看「${topic}」材料和概念，标出设问关键词`
+    if (phase === 'practice') return '历史：独立完成材料题，先写史实再写解释'
+    if (phase === 'correct') return '历史：订正术语和因果是否完整'
+  }
+  if (subject === '生物') {
+    if (phase === 'recall') return `生物：合上书回忆「${topic}」的概念和过程`
+    if (phase === 'concept') return `生物：看「${topic}」概念和例题，对比易混点`
+    if (phase === 'practice') return '生物：独立完成选择或实验题，写清变量和结论'
+    if (phase === 'correct') return '生物：订正概念混淆和表述不完整的地方'
+  }
+  if (subject === '政治') {
+    if (phase === 'recall') return `政治：合上书复述「${topic}」的原理要点`
+    if (phase === 'concept') return `政治：看「${topic}」原理，记下对应材料的角度`
+    if (phase === 'practice') return '政治：独立完成材料题，按是什么、为什么、怎么做作答'
+    if (phase === 'correct') return '政治：订正原理是否对上材料'
+  }
   return `${subject}：${phaseLabel(phase)} · ${topic}`
 }
 
@@ -114,27 +137,28 @@ interface Chunk {
   minutes: number
 }
 
-function packSubjects(stage: Stage, capacities: number[]): Chunk[][] {
-  const remain: Record<Subject, number> = { ...stage.subjectMinutes }
+function packSubjects(stage: Stage, capacities: number[], order: Subject[]): Chunk[][] {
+  const remain: Partial<Record<Subject, number>> = { ...stage.subjectMinutes }
   return capacities.map((capacity) => {
     const chunks: Chunk[] = []
     let left = capacity
     const tryTake = (subject: Subject, minKeep: number) => {
-      if (left <= 0 || remain[subject] <= 0) return
-      if (remain[subject] <= left) {
-        chunks.push({ subject, minutes: remain[subject] })
-        left -= remain[subject]
+      const remainMinutes = remain[subject] ?? 0
+      if (left <= 0 || remainMinutes <= 0) return
+      if (remainMinutes <= left) {
+        chunks.push({ subject, minutes: remainMinutes })
+        left -= remainMinutes
         remain[subject] = 0
         return
       }
       if (left >= minKeep) {
         chunks.push({ subject, minutes: left })
-        remain[subject] -= left
+        remain[subject] = remainMinutes - left
         left = 0
       }
     }
-    for (const subject of SUBJECT_ORDER) tryTake(subject, 35)
-    for (const subject of SUBJECT_ORDER) tryTake(subject, 1)
+    for (const subject of order) tryTake(subject, 35)
+    for (const subject of order) tryTake(subject, 1)
     return mergeChunks(chunks)
   })
 }
@@ -352,9 +376,13 @@ function sundayAfternoon(
   skeleton: DaySkeleton,
   week: WeekPlan | undefined,
   stage: Stage,
+  subjects: Subject[],
 ): Segment[] {
-  const mathTopic = week?.topics.数学 ?? stage.focus.数学
-  const phyTopic = week?.topics.物理 ?? stage.focus.物理
+  const track = weeklySubjects(subjects)
+  const hints = track
+    .slice(0, 3)
+    .map((subject) => `${subject}「${week?.topics[subject] ?? stage.focus[subject] ?? subject}」`)
+    .join('；')
   const testEnd = addMinutes(skeleton.blockStarts[2], skeleton.blockMinutes + 30)
   return [
     life(
@@ -374,7 +402,7 @@ function sundayAfternoon(
       kind: 'exam',
       subject: '周测',
       title: '周测',
-      detail: `限时完成数学、物理或化学小卷。本周重点可参考：数学「${mathTopic}」；物理「${phyTopic}」。`,
+      detail: `限时完成所选科目小卷。本周重点可参考：${hints}。`,
       block: 3,
       countable: true,
     },
@@ -386,7 +414,7 @@ function sundayAfternoon(
       kind: 'review',
       subject: '复盘',
       title: '周复盘',
-      detail: '订正周测，勾选本周数学、物理、化学、地理进度，并写下下周最该补的缺口。',
+      detail: `订正周测，勾选本周${track.join('、')}进度，并写下下周最该补的缺口。`,
       block: 4,
       countable: true,
     },
@@ -398,6 +426,7 @@ export function buildDaySchedule(date: string, state: AppState): Segment[] {
   if (state.specialDays[date]) return state.specialDays[date]
 
   const stage = findStage(state.stages, date) ?? state.stages[0]
+  if (!stage) return []
   const week = findWeek(state.weeks, date)
   const preExam = stage.id === 'final'
   const sunday = isSunday(date)
@@ -420,7 +449,7 @@ export function buildDaySchedule(date: string, state: AppState): Segment[] {
         blockMinutes - intraEach,
         blockMinutes - intraEach - lastReview,
       ]
-  const packed = packSubjects(stage, capacities)
+  const packed = packSubjects(stage, capacities, subjectOrder(state.profile.subjects))
   const segments: Segment[] = []
   const morningBlocks = sunday ? 2 : 4
 
@@ -469,7 +498,7 @@ export function buildDaySchedule(date: string, state: AppState): Segment[] {
           '休息 30 分钟，准备午饭。',
         ),
       )
-      segments.push(...sundayAfternoon(date, skeleton, week, stage))
+      segments.push(...sundayAfternoon(date, skeleton, week, stage, state.profile.subjects))
       break
     }
     if (!sunday && block < 4) {
@@ -571,5 +600,5 @@ export function blockSummary(segments: Segment[]): Array<{ block: number; titles
 }
 
 export function allSubjectsMinutes(stage: Stage): number {
-  return SUBJECTS.reduce((sum, subject) => sum + stage.subjectMinutes[subject], 0)
+  return Object.values(stage.subjectMinutes).reduce((sum, minutes) => sum + (minutes ?? 0), 0)
 }

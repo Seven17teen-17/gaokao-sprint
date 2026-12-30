@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Layout } from './components/Layout'
-import { StoreProvider } from './context/Store'
+import { StoreProvider, useStore } from './context/Store'
 import { CalendarPage } from './pages/CalendarPage'
 import { MistakesPage } from './pages/MistakesPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { ScoresPage } from './pages/ScoresPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { SetupWizard } from './pages/SetupWizard'
 import { StagesPage } from './pages/StagesPage'
 import { TimerPage } from './pages/TimerPage'
 import { TodayPage } from './pages/TodayPage'
@@ -30,6 +31,7 @@ function readPage(): PageId {
 }
 
 function AppShell() {
+  const { state } = useStore()
   const [page, setPage] = useState<PageId>(readPage)
 
   useEffect(() => {
@@ -41,6 +43,10 @@ function AppShell() {
   function navigate(next: PageId) {
     window.location.hash = `#/${next}`
     setPage(next)
+  }
+
+  if (!state.profile.setupComplete) {
+    return <SetupWizard />
   }
 
   return (
